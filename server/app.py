@@ -44,21 +44,33 @@ async def starlette_lifespan(app):
     logger.info("Starlette application shutting down, closing all database connections")
     await global_db.close()
 
+def main():
+    """Main entry point for the MCP server"""
+    import sys
+    
+    # Check if we should use stdio transport
+    if len(sys.argv) > 1 and "--transport" in sys.argv and "stdio" in sys.argv:
+        logger.info("Starting MCP server with stdio transport")
+        import asyncio
+        asyncio.run(mcp.run_stdio_async())
+    else:
+        logger.info("Starting MCP server with SSE transport")
+        app = Starlette(
+            routes=[Mount('/', app=mcp.sse_app())],
+            lifespan=starlette_lifespan
+        )
+        
+        # Configure Uvicorn with our logging setup
+        uvicorn_log_config = configure_uvicorn_logging(log_level)
+        
+        # Use our configured log level for Uvicorn
+        uvicorn.run(
+            app, 
+            host="0.0.0.0", 
+            port=8000, 
+            log_level=log_level.lower(),
+            log_config=uvicorn_log_config
+        )
+
 if __name__ == "__main__":
-    logger.info("Starting MCP server with SSE transport")
-    app = Starlette(
-        routes=[Mount('/', app=mcp.sse_app())],
-        lifespan=starlette_lifespan
-    )
-    
-    # Configure Uvicorn with our logging setup
-    uvicorn_log_config = configure_uvicorn_logging(log_level)
-    
-    # Use our configured log level for Uvicorn
-    uvicorn.run(
-        app, 
-        host="0.0.0.0", 
-        port=8000, 
-        log_level=log_level.lower(),
-        log_config=uvicorn_log_config
-    )
+    main()
